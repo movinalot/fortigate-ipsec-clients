@@ -1,0 +1,58 @@
+#!/bin/bash
+set -euo pipefail
+
+export DEBIAN_FRONTEND=noninteractive
+apt-get update
+apt-get install -y strongswan awscli
+
+umask 077
+secret_file=$(mktemp /run/ipsec-psk.XXXXXX)
+trap 'rm -f "$secret_file"' EXIT
+for attempt in {1..12}; do
+  if aws secretsmanager get-secret-value \
+    --region '${region}' \
+    --secret-id '${secret_arn}' \
+    --output json > "$secret_file"; then
+    break
+  fi
+  if [ "$attempt" -eq 12 ]; then
+    exit 1
+  fi
+  sleep 10
+done
+
+python3 - "$secret_file" <<'PY'
+import json
+import pathlib
+import sys
+
+secret = json.loads(pathlib.Path(sys.argv[1]).read_text()).get("SecretString")
+if not isinstance(secret, str) or not secret or any(ord(char) < 32 or ord(char) == 127 for char in secret):
+    raise ValueError("The IPsec PSK must be nonempty and contain no control characters")
+secret = secret.replace("\\", "\\\\").replace('"', '\\"')
+pathlib.Path("/etc/ipsec.secrets").write_text(': PSK "' + secret + '"\n')
+pathlib.Path("/etc/ipsec.secrets").chmod(0o600)
+PY
+
+cat > /etc/ipsec.conf <<'EOF'
+config setup
+
+conn fortigate
+    keyexchange=ikev2
+    type=tunnel
+    left=%defaultroute
+    leftid=@${client_id}
+    leftsourceip=%config
+    leftauth=psk
+    right=${gateway_address}
+    rightid=${gateway_id}
+    rightsubnet=${remote_cidr}
+    rightauth=psk
+    ike=aes256-sha256-modp2048!
+    esp=aes256-sha256!
+    keyingtries=%forever
+    dpdaction=restart
+    auto=start
+EOF
+
+ipsec restart
