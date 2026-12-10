@@ -52,13 +52,14 @@ terraform output public_ips
 Use `client_count` to start with a smaller fleet. `instance_type` defaults to
 `t3.micro`; `client_id_prefix` defaults to `vpn-client`. The subnet supports
 250 instances, but account quotas may need to be increased first. The client
-uses the FortiGate-assigned virtual address for traffic to `remote_cidr`; it
-does not route all internet traffic through the tunnel.
+uses the FortiGate-assigned virtual address for traffic to `remote_cidr`.
+Choosing `0.0.0.0/0` routes all IPv4 traffic through the tunnel and can disrupt
+access to AWS services.
 
 ## Operations and security
 
-The secret value is fetched by each instance at boot, not stored in Terraform
-state or EC2 user data. The shared PSK is stored in `/etc/ipsec.secrets` with
+The secret value is fetched during initial instance bootstrap, not stored in
+Terraform state or EC2 user data. The shared PSK is stored in `/etc/ipsec.secrets` with
 root-only permissions; compromise of one client exposes the fleet PSK. Use
 dedicated test credentials and protect Terraform state, the secret, and EC2
 instance roles. The instance role can read only the specified secret and has
