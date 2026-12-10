@@ -1,0 +1,74 @@
+#cloud-config
+package_update: true
+packages:
+  - charon-systemd
+  - strongswan
+  - strongswan-swanctl
+  - libcharon-extra-plugins
+  - libstrongswan-extra-plugins
+  - tcpdump
+  - net-tools
+  - iperf3
+
+write_files:
+  - path: /etc/sysctl.d/99-ipsec.conf
+    content: |
+      net.ipv4.ip_forward = 1
+      net.ipv4.conf.all.accept_redirects = 0
+      net.ipv4.conf.all.send_redirects = 0
+      net.ipv4.conf.default.rp_filter = 0
+      net.ipv4.conf.all.rp_filter = 0
+
+  - path: /etc/ipsec.secrets
+    permissions: "0600"
+    append: true
+    content: |
+      %any ${fortigate_ip} : PSK "${psk}"
+
+  - path: /etc/swanctl/conf.d/fortigate.conf
+    permissions: "0600"
+    content: |
+      connections {
+        fortigate {
+          version = 2
+          local_addrs  = ${private_ip}
+          remote_addrs = ${fortigate_ip}
+          proposals = aes128gcm16-prfsha256-ecp256, aes256gcm16-prfsha384-ecp384, chacha20poly1305-prfsha256-ecp256, aes128-sha256-ecp256, aes256-sha256-ecp384
+          dpd_delay = 10s
+          keyingtries = 0
+          local {
+            auth = eap-mschapv2
+            eap_id = linuxuser1
+          }
+          remote {
+            auth = psk
+            id = %any
+          }
+          children {
+            fortigate {
+              local_ts  = ${private_ip}/32
+              remote_ts = ${remote_subnet}
+              esp_proposals = aes256-sha256-modp2048
+              start_action = start
+              dpd_action = restart
+              close_action = start
+            }
+          }
+        }
+      }
+      secrets {
+        ike-fortigate {
+          id = ${fortigate_ip}
+          secret = "${psk}"
+        }
+        eap-user {
+          id = linuxuser1
+          secret = "${psk}"
+        }
+      }
+
+runcmd:
+  - sysctl --system
+  - apt-get purge -y strongswan-starter strongswan-charon || true
+  - systemctl enable strongswan.service
+  - systemctl restart strongswan.service

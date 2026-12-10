@@ -1,0 +1,24 @@
+rg_name  = "rg-ipsec-test"             # Resource Group Name
+location = "eastus2"                   # Resource Group and resource deployment Location
+
+vm_count = 2                           # Number of VMs to create
+vm_size  = "Standard_B2s"              # Size of the VMs
+
+admin_username = "linuxuser"           # Admin username for the VMs
+admin_password = "password"            # Admin password for the VMs
+vnet_cidr      = "10.10.0.0/16"        # CIDR block for the virtual network
+subnet_cidr    = "10.10.1.0/24"        # CIDR block for the subnet
+ipsec_psk      = "fortinet123"         # Pre-shared key for the IPsec connection
+fortigate_ip   = "fortigate-public-ip" # FortiGate public IP used as the IPsec peer
+remote_subnet  = "172.16.17.0/24"      # Remote VM subnet
+
+tags = {                               # Tags to apply to all resources
+  purpose = "fortigate-ipsec-test"
+  Name               = "John Smith"
+  Username           = "jsmith"
+}
+
+azure_subscription_id = "subscription-id"
+azure_tenant_id       = "tenant-id"
+azure_client_id       = "client-id"
+azure_client_secret   = "client-secret"
